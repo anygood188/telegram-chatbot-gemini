@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node bot.js",
-    "dev": "node --watch bot.js"
+    "dev": "node --watch bot.js",
+    "vercel-build": "echo 'Building...'"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.8",

@@ -1,0 +1,21 @@
+{
+  "name": "gemini-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "bot.js",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "node --watch bot.js"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^2.0.8",
+    "@modelcontextprotocol/sdk": "^1.17.4",
+    "ai": "^5.0.22",
+    "dotenv": "^16.4.5",
+    "grammy": "^1.38.1"
+  }
+}

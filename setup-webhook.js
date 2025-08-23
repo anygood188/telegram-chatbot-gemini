@@ -21,41 +21,78 @@ if (!WEBHOOK_URL.startsWith('https://')) {
   process.exit(1);
 }
 
-if (!WEBHOOK_URL.includes('.vercel.app/api/webhook')) {
-  console.warn('⚠️  Warning: URL format looks unusual. Expected format: https://yourapp.vercel.app/api/webhook');
-  console.warn(`Current URL: ${WEBHOOK_URL}`);
-}
-
 const bot = new Bot(TELEGRAM_BOT_TOKEN);
 
 async function setupWebhook() {
   try {
+    console.log('🔧 Setting up webhook...');
+    
     // First, delete any existing webhook
     await bot.api.deleteWebhook({ drop_pending_updates: true });
     console.log('🗑️ Cleared existing webhook');
 
-    // Set the new webhook
+    // Wait a moment for the deletion to process
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Set the new webhook with specific update types
     await bot.api.setWebhook({
       url: WEBHOOK_URL,
-      allowed_updates: ['message', 'callback_query'],
-      drop_pending_updates: true
+      allowed_updates: ['message', 'callback_query'], // Only listen to messages and callback queries
+      drop_pending_updates: true, // Clear any pending updates
+      max_connections: 40, // Limit concurrent connections
+      secret_token: process.env.WEBHOOK_SECRET || undefined // Optional: add webhook secret for security
     });
 
     console.log('✅ Webhook set successfully!');
     console.log(`📍 Webhook URL: ${WEBHOOK_URL}`);
 
+    // Wait a moment before checking
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
     // Verify webhook info
     const webhookInfo = await bot.api.getWebhookInfo();
-    console.log('📊 Webhook info:', {
-      url: webhookInfo.url,
-      has_custom_certificate: webhookInfo.has_custom_certificate,
-      pending_update_count: webhookInfo.pending_update_count,
-      last_error_date: webhookInfo.last_error_date,
-      last_error_message: webhookInfo.last_error_message
-    });
+    console.log('📊 Webhook info:');
+    console.log(`   URL: ${webhookInfo.url}`);
+    console.log(`   Custom certificate: ${webhookInfo.has_custom_certificate}`);
+    console.log(`   Pending updates: ${webhookInfo.pending_update_count}`);
+    console.log(`   Max connections: ${webhookInfo.max_connections}`);
+    console.log(`   Allowed updates: ${webhookInfo.allowed_updates?.join(', ') || 'all'}`);
+    
+    if (webhookInfo.last_error_date) {
+      console.log(`   Last error: ${new Date(webhookInfo.last_error_date * 1000).toISOString()}`);
+      console.log(`   Last error message: ${webhookInfo.last_error_message}`);
+    }
 
+    // Test the webhook endpoint
+    console.log('\n🧪 Testing webhook endpoint...');
+    try {
+      const response = await fetch(WEBHOOK_URL, {
+        method: 'GET',
+        headers: { 'User-Agent': 'Webhook-Setup-Test' }
+      });
+      
+      if (response.ok) {
+        console.log('✅ Webhook endpoint is accessible');
+      } else {
+        console.log(`⚠️ Webhook endpoint returned status: ${response.status}`);
+      }
+    } catch (fetchError) {
+      console.log(`⚠️ Could not test webhook endpoint: ${fetchError.message}`);
+    }
+
+    console.log('\n🎉 Setup complete! Your bot should now receive updates via webhook.');
+    
   } catch (error) {
     console.error('❌ Failed to set webhook:', error.message);
+    
+    // Additional error details for debugging
+    if (error.error_code) {
+      console.error(`   Error code: ${error.error_code}`);
+    }
+    if (error.description) {
+      console.error(`   Description: ${error.description}`);
+    }
+    
     process.exit(1);
   }
 }

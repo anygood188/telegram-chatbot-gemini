@@ -133,13 +133,78 @@ bot.catch((err) => {
 // Create Express app
 const app = express();
 
+// Add raw body parsing middleware for webhook validation
+app.use('/api/webhook', express.raw({ type: 'application/json' }));
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Webhook endpoint using grammy's callback
-app.use('/api/webhook', webhookCallback(bot, 'express'));
+// Custom webhook handler with validation
+app.post('/api/webhook', async (req, res) => {
+  try {
+    // Log incoming request details
+    console.log('📨 Webhook request received:', {
+      method: req.method,
+      contentType: req.get('Content-Type'),
+      bodyLength: req.body ? req.body.length : 0,
+      userAgent: req.get('User-Agent'),
+      ip: req.ip || req.connection.remoteAddress
+    });
+
+    // Validate request has body
+    if (!req.body || req.body.length === 0) {
+      console.warn('⚠️ Empty request body received');
+      return res.status(200).json({ ok: true, message: 'Empty body ignored' });
+    }
+
+    // Parse JSON body
+    let update;
+    try {
+      const bodyStr = req.body.toString('utf8');
+      update = JSON.parse(bodyStr);
+      console.log('📋 Parsed update:', {
+        update_id: update.update_id,
+        hasMessage: !!update.message,
+        hasCallbackQuery: !!update.callback_query,
+        type: update.message ? 'message' : update.callback_query ? 'callback_query' : 'other'
+      });
+    } catch (parseError) {
+      console.error('❌ Failed to parse JSON body:', parseError.message);
+      return res.status(400).json({ error: 'Invalid JSON' });
+    }
+
+    // Validate it's a proper Telegram update
+    if (!update || typeof update.update_id === 'undefined') {
+      console.warn('⚠️ Invalid update format - missing update_id:', update);
+      return res.status(200).json({ ok: true, message: 'Invalid update format ignored' });
+    }
+
+    // Filter out non-message/callback_query updates
+    if (!update.message && !update.callback_query) {
+      console.log('ℹ️ Ignoring non-message update:', { update_id: update.update_id });
+      return res.status(200).json({ ok: true, message: 'Update ignored' });
+    }
+
+    // Process the update with grammy
+    await bot.handleUpdate(update);
+    
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error('❌ Webhook error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Handle GET requests to webhook (for testing/validation)
+app.get('/api/webhook', (req, res) => {
+  res.json({
+    message: 'Telegram Bot Webhook Endpoint',
+    status: 'active',
+    timestamp: new Date().toISOString()
+  });
+});
 
 // Default route
 app.get('/', (req, res) => {
@@ -150,6 +215,12 @@ app.get('/', (req, res) => {
       health: '/api/health'
     }
   });
+});
+
+// 404 handler
+app.use('*', (req, res) => {
+  console.log(`🔍 404 - Path not found: ${req.method} ${req.originalUrl}`);
+  res.status(404).json({ error: 'Not found' });
 });
 
 // For Vercel serverless functions

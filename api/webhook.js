@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import { Bot } from 'grammy';
+import express from 'express';
+import { Bot, webhookCallback } from 'grammy';
 import { streamText } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 
@@ -24,7 +25,7 @@ console.log('📱 Telegram bot initialized for webhook');
 const google = createGoogleGenerativeAI({ apiKey: GOOGLE_API_KEY });
 console.log(`🤖 Gemini initialized with model: ${GEMINI_MODEL}`);
 
-// In-memory storage for user contexts (consider using Redis for production)
+// In-memory storage for user contexts
 const userContexts = new Map();
 const MAX_CONTEXT_TURNS = parseInt(process.env.MAX_CONTEXT_TURNS || '10', 10);
 
@@ -129,23 +130,36 @@ bot.catch((err) => {
   console.error('Bot error occurred:', err);
 });
 
-// Custom webhook handler for Vercel
-export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+// Create Express app
+const app = express();
 
-  try {
-    // Get the update from Telegram
-    const update = req.body;
-    
-    // Process the update with grammy
-    await bot.handleUpdate(update);
-    
-    // Respond to Telegram
-    res.status(200).json({ ok: true });
-  } catch (error) {
-    console.error('Webhook error:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Webhook endpoint using grammy's callback
+app.use('/api/webhook', webhookCallback(bot, 'express'));
+
+// Default route
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Gemini Telegram Bot Webhook',
+    endpoints: {
+      webhook: '/api/webhook',
+      health: '/api/health'
+    }
+  });
+});
+
+// For Vercel serverless functions
+export default app;
+
+// For local development
+if (process.env.NODE_ENV !== 'production') {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => {
+    console.log(`🚀 Express server running on port ${PORT}`);
+    console.log(`📡 Webhook URL: http://localhost:${PORT}/api/webhook`);
+  });
 }

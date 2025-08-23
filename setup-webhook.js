@@ -14,6 +14,18 @@ if (!WEBHOOK_URL) {
   process.exit(1);
 }
 
+// Validate webhook URL format
+if (!WEBHOOK_URL.startsWith('https://')) {
+  console.error('❌ Webhook URL must start with https:// - HTTP is not allowed by Telegram');
+  console.error(`Current URL: ${WEBHOOK_URL}`);
+  process.exit(1);
+}
+
+if (!WEBHOOK_URL.includes('.vercel.app/api/webhook')) {
+  console.warn('⚠️  Warning: URL format looks unusual. Expected format: https://yourapp.vercel.app/api/webhook');
+  console.warn(`Current URL: ${WEBHOOK_URL}`);
+}
+
 const bot = new Bot(TELEGRAM_BOT_TOKEN);
 
 async function setupWebhook() {

@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Bot, webhookCallback } from 'grammy';
+import { Bot } from 'grammy';
 import { streamText } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 
@@ -129,5 +129,23 @@ bot.catch((err) => {
   console.error('Bot error occurred:', err);
 });
 
-// Export the webhook handler for Vercel
-export default webhookCallback(bot, 'std/http');
+// Custom webhook handler for Vercel
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  try {
+    // Get the update from Telegram
+    const update = req.body;
+    
+    // Process the update with grammy
+    await bot.handleUpdate(update);
+    
+    // Respond to Telegram
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error('Webhook error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}

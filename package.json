@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node bot.js",
     "dev": "node --watch bot.js",
+    "setup-webhook": "node setup-webhook.js",
     "vercel-build": "echo 'Building...'"
   },
   "dependencies": {
